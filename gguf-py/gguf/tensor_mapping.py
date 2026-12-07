@@ -36,6 +36,7 @@ class TensorNameMap:
             "embed_tokens",                              # qwen3-embedding
             "model.embed",                               # talkie
             "embedding",                                 # metis16
+            "tok_emb",                                    # Coding-AI
         ),
 
         # Masked embeddings
