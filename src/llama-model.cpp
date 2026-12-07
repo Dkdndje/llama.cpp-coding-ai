@@ -149,6 +149,8 @@ static llama_model * llama_model_mapping(llm_arch arch, const llama_model_params
             return new llama_model_plamo3(params);
         case LLM_ARCH_GPT2:
             return new llama_model_gpt2(params);
+        case LLM_ARCH_CODING_AI:
+            return new llama_model_coding_ai(params);
         case LLM_ARCH_CODESHELL:
             return new llama_model_codeshell(params);
         case LLM_ARCH_ORION:
@@ -3853,6 +3855,7 @@ llama_rope_type llama_model_rope_type(const llama_model * model) {
             return LLAMA_ROPE_TYPE_NONE;
 
         // use what we call a normal RoPE, operating on pairs of consecutive head values
+        case LLM_ARCH_CODING_AI:
         case LLM_ARCH_LLAMA:
         case LLM_ARCH_LLADA:
         case LLM_ARCH_LLAMA4:

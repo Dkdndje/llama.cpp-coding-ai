@@ -104,6 +104,7 @@ TEXT_MODEL_MAP: dict[str, str] = {
     "FalconMambaForCausalLM": "mamba",
     "FishOmniModel": "drama3",
     "GPT2LMHeadModel": "gpt2",
+    "CodingTransformer": "coding_ai",
     "GPTBigCodeForCausalLM": "starcoder",
     "GPTNeoXForCausalLM": "gptneox",
     "GPTRefactForCausalLM": "refact",

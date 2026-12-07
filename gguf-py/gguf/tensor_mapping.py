@@ -273,6 +273,7 @@ class TensorNameMap:
             "head.layers.{bid}.norm1",  # laya
             "model.layers.{bid}.attn_norm",                         # inkling2
             "model.layers.{bid}.pre_attention_norm",                # domynedge
+            "blocks.{bid}.ln_1",  # Coding-AI
         ),
 
         # Attention norm 2
@@ -311,6 +312,7 @@ class TensorNameMap:
             "layers.{bid}.linear_attn.in_proj_qkv",                                # qwen3.5 text
             "layers.{bid}.mixer.qkv",                                              # metis16
             "layers.{bid}.attention.wqkv",  # ergo
+            "blocks.{bid}.attn.qkv_proj",  # Coding-AI
         ),
 
         # Attention query
@@ -635,6 +637,7 @@ class TensorNameMap:
             "layers.{bid}.mlp_norm",                                         # modern-bert
             "head.layers.{bid}.norm2",  # laya
             "model.layers.{bid}.mlp_norm",                                   # inkling2
+            "blocks.{bid}.ln_2",  # Coding-AI
         ),
 
         # Pre feed-forward norm
@@ -773,6 +776,7 @@ class TensorNameMap:
             "model.blocks.{bid}.mlp.mlp_linear",                      # talkie
             "head.layers.{bid}.linear1",  # laya
             "layers.{bid}.feed_forward.up",  # ergo
+            "blocks.{bid}.mlp.fc1",  # Coding-AI
         ),
 
         MODEL_TENSOR.FFN_UP_EXP: (
@@ -1016,6 +1020,7 @@ class TensorNameMap:
             "model.blocks.{bid}.mlp.mlp_resid",                       # talkie
             "head.layers.{bid}.linear2",  # laya
             "layers.{bid}.feed_forward.down",  # ergo
+            "blocks.{bid}.mlp.fc2",  # Coding-AI
         ),
 
         MODEL_TENSOR.FFN_DOWN_EXP: (
