@@ -1,0 +1,19 @@
+name: Coding-AI GGUF architecture
+
+on:
+  push:
+    branches: [feature/coding-ai-arch]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DGGML_NATIVE=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+      - name: Build llama library
+        run: cmake --build build --target llama --config Release -j2
+      - name: Check converter syntax
+        run: python -m py_compile conversion/coding_ai.py conversion/__init__.py
