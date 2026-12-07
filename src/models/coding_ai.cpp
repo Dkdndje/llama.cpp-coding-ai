@@ -1,7 +1,10 @@
 #include "models.h"
 
 void llama_model_coding_ai::load_arch_hparams(llama_model_loader & ml) {
+    uint32_t n_vocab = 0;
+    ml.get_key(LLM_KV_VOCAB_SIZE, n_vocab, false) || ml.get_arr_n(LLM_KV_TOKENIZER_LIST, n_vocab, false);
     ml.get_key(LLM_KV_ATTENTION_LAYERNORM_RMS_EPS, hparams.f_norm_rms_eps);
+    type = LLM_TYPE_UNKNOWN;
 }
 
 void llama_model_coding_ai::load_arch_tensors(llama_model_loader &) {
@@ -17,10 +20,8 @@ void llama_model_coding_ai::load_arch_tensors(llama_model_loader &) {
     for (int i = 0; i < n_layer; ++i) {
         auto & layer = layers[i];
         layer.attn_norm = create_tensor(tn(LLM_TENSOR_ATTN_NORM, "weight", i), {n_embd}, 0);
-        layer.wqkv = create_tensor(tn(LLM_TENSOR_ATTN_QKV, "weight", i),
-                {n_embd, n_embd + 2*n_embd_gqa}, 0);
-        layer.wo = create_tensor(tn(LLM_TENSOR_ATTN_OUT, "weight", i),
-                {n_embd_head_k * n_head, n_embd}, 0);
+        layer.wqkv = create_tensor(tn(LLM_TENSOR_ATTN_QKV, "weight", i), {n_embd, n_embd + 2*n_embd_gqa}, 0);
+        layer.wo = create_tensor(tn(LLM_TENSOR_ATTN_OUT, "weight", i), {n_embd, n_embd}, 0);
         layer.ffn_norm = create_tensor(tn(LLM_TENSOR_FFN_NORM, "weight", i), {n_embd}, 0);
         layer.ffn_up = create_tensor(tn(LLM_TENSOR_FFN_UP, "weight", i), {n_embd, n_ff}, 0);
         layer.ffn_down = create_tensor(tn(LLM_TENSOR_FFN_DOWN, "weight", i), {n_ff, n_embd}, 0);
@@ -44,31 +45,37 @@ llama_model_coding_ai::graph::graph(const llm_graph_params & params) : llm_graph
     const float kq_scale = 1.0f / sqrtf(float(n_embd_head));
 
     for (int il = 0; il < n_layer; ++il) {
-        ggml_tensor * inp_res = inpL;
+        res->t_layer_inp[il] = inpL;
+        ggml_tensor * inpSA = inpL;
+
         cur = build_norm(inpL, model.layers[il].attn_norm, nullptr, LLM_NORM_RMS, il);
         cb(cur, "attn_norm", il);
 
-        {
-            auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,
-                    n_embd_head, n_head, n_head_kv, il);
-            Qcur = build_rope(Qcur, inp_pos, il);
-            Kcur = build_rope(Kcur, inp_pos, il);
-            cur = build_attn(inp_attn, model.layers[il].wo, nullptr,
-                    Qcur, Kcur, Vcur, nullptr, nullptr, nullptr,
-                    kq_scale, il);
-            cb(cur, "attn_out", il);
-        }
+        auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur, n_embd_head, n_head, n_head_kv, il);
+        Qcur = build_rope(Qcur, inp_pos, il);
+        Kcur = build_rope(Kcur, inp_pos, il);
+        cb(Qcur, "Qcur", il);
+        cb(Kcur, "Kcur", il);
+        cb(Vcur, "Vcur", il);
+
+        cur = build_attn(inp_attn, model.layers[il].wo, nullptr,
+                Qcur, Kcur, Vcur, nullptr, nullptr, nullptr, kq_scale, il);
+        cb(cur, "attn_out", il);
 
         if (il == n_layer - 1 && inp_out_ids) {
             cur = ggml_get_rows(ctx0, cur, inp_out_ids);
-            inp_res = ggml_get_rows(ctx0, inp_res, inp_out_ids);
+            inpSA = ggml_get_rows(ctx0, inpSA, inp_out_ids);
         }
+        ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inpSA);
+        cb(ffn_inp, "ffn_inp", il);
 
-        ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inp_res);
         cur = build_norm(ffn_inp, model.layers[il].ffn_norm, nullptr, LLM_NORM_RMS, il);
-        cur = build_ffn(cur, model.layers[il].ffn_up, nullptr,
-                nullptr, nullptr, model.layers[il].ffn_down, nullptr,
-                nullptr, LLM_FFN_SILU, LLM_FFN_SEQ, il);
+        cb(cur, "ffn_norm", il);
+        cur = ggml_mul_mat(ctx0, model.layers[il].ffn_up, cur);
+        cur = ggml_silu(ctx0, cur);
+        cur = ggml_mul_mat(ctx0, model.layers[il].ffn_down, cur);
+        cb(cur, "ffn_out", il);
+
         cur = ggml_add(ctx0, cur, ffn_inp);
         cur = build_cvec(cur, il);
         cb(cur, "l_out", il);
@@ -76,7 +83,9 @@ llama_model_coding_ai::graph::graph(const llm_graph_params & params) : llm_graph
     }
 
     cur = build_norm(inpL, model.output_norm, nullptr, LLM_NORM_RMS, -1);
+    cb(cur, "result_norm", -1);
     res->t_embd = cur;
     cur = build_lora_mm(model.output, cur);
+    cb(cur, "result_output", -1);
     res->t_logits = cur;
 }
