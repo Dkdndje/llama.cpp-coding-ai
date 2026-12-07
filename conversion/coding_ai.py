@@ -22,13 +22,17 @@ class CodingAIModel(TextModel):
         super().set_gguf_parameters()
         hp = self.hparams
         self.gguf_writer.add_vocab_size(hp["vocab_size"])
-        self.gguf_writer.add_head_count_kv(hp["num_attention_heads"])
+        # TextModel.set_gguf_parameters() already writes the KV head count
+        # through find_hparam(["num_key_value_heads", "n_kv_heads"]).
+        # GPT2Config exposes attention heads as "n_head", not
+        # "num_attention_heads"; indexing the latter here crashes export.
         self.gguf_writer.add_rope_dimension_count(hp["head_dim"])
         self.gguf_writer.add_rope_freq_base(hp["rope_theta"])
         self.gguf_writer.add_layer_norm_rms_eps(hp["rms_norm_eps"])
 
     def modify_tensors(self, data_torch: Tensor, name: str, bid: int | None) -> Iterable[tuple[str, Tensor]]:
-        # Embedding and output projection are tied. The C++ loader aliases output to token_embd.
+        # Embedding and output projection are tied. The C++ loader aliases
+        # output to token_embd.
         if name == "head.weight":
             return
         yield from super().modify_tensors(data_torch, name, bid)
