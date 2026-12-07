@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Iterable, TYPE_CHECKING
 
 from .base import ModelBase, TextModel, gguf
@@ -14,6 +15,27 @@ class CodingAIModel(TextModel):
     """Converter for the custom RMSNorm/paired-RoPE decoder."""
 
     model_arch = gguf.MODEL_ARCH.CODING_AI
+
+    def get_vocab_base_pre(self, tokenizer) -> str:
+        # This model trains a fresh BPE vocabulary, so its token-ID sequence
+        # cannot match any upstream tokenizer fingerprint. Inspect the actual
+        # saved tokenizer pipeline instead of guessing from a hash.
+        backend = getattr(tokenizer, "backend_tokenizer", None)
+        pre_tokenizer = getattr(backend, "pre_tokenizer", None)
+        if pre_tokenizer is None:
+            raise ValueError("Coding-AI requires a fast tokenizer with a pre-tokenizer")
+        state = json.loads(pre_tokenizer.__getstate__())
+        if (
+            state.get("type") == "ByteLevel"
+            and state.get("use_regex", True) is True
+            and state.get("add_prefix_space", False) is False
+        ):
+            # llama.cpp's GPT-2 BPE implementation uses the same ByteLevel
+            # regex pre-tokenization, without an implicit leading space.
+            return "gpt-2"
+        raise NotImplementedError(
+            f"Unsupported Coding-AI pre-tokenizer configuration: {state!r}"
+        )
 
     def set_vocab(self) -> None:
         self._set_vocab_gpt2()
